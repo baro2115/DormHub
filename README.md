@@ -1,1127 +1,160 @@
- NHIỆM VỤ CẦN LÀM NGAY - DORMHUB BACKEND
+# DormHub Frontend
 
-**Dự án:** DormHub - Hệ thống quản lý ký túc xá sinh viên  
-**Ngày tạo:** 01/11/2026  
-**Trạng thái hiện tại:** 60% hoàn thiện  
-**Ưu tiên:** CRITICAL - Cần fix trước khi tiếp tục phát triển
 
----
 
-## 📊 TỔNG QUAN HIỆN TRẠNG
+Giao diện của **DormHub — Hệ thống quản lý ký túc xá sinh viên**: React 19 + Vite 8, Tailwind CSS 4, shadcn/ui, dashboard biểu đồ (Recharts), chatbot AI và cấu hình deploy Vercel sẵn sàng.
 
-### ✅ Đã hoàn thành (90-100%)
-- **Module 1**: Auth (JWT, OTP, Login/Register) - 100%
-- **Module 1**: Student Profile (CRUD + Search) - 100%
-- **Module 1**: Maintenance Request (Workflow đầy đủ) - 100%
-- **Module 4**: Invoice & Billing (Auto-generation, Scheduler) - 100%
-
-### ⚠️ Hoàn thành một phần (40-70%)
-- **Module 3**: Contract (thiếu lifecycle: activate, terminate, renew) - 60%
-- **Module 3**: Check-in/out (thiếu meter reading, room inspection) - 60%
-- **Module 4**: Dashboard (thiếu hoàn toàn) - 0%
-
-### ❌ Chưa hoàn thành (0-10%)
-- **Module 1**: Notification System (entity rỗng) - 0%
-- **Module 2**: ResidenceTerm, Building, Room, DormApplication - 10%
-- **Module 4**: Payment System - 0%
 
 ---
 
-## 🚨 VẤN ĐỀ NGHIÊM TRỌNG (CRITICAL) - BẮT BUỘC FIX NGAY
+## 1. Tính năng theo vai trò
 
-### 1. Room Entity - HOÀN TOÀN RỖNG ⚠️⚠️⚠️
-**Mức độ:** BLOCKING (Chặn toàn bộ hệ thống)  
-**Thời gian:** 4-6 giờ  
-**Deadline:** Trong 1 ngày
+**Khách (không cần đăng nhập)**
 
-**Hiện trạng:**
-```java
-@Entity
-@Table(name = "rooms")
-public class Room {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-    // ❌ KHÔNG CÓ GÌ KHÁC!
-}
-Hậu quả:
-- Contract → Room: Không biết phòng số mấy, giá bao nhiêu
-- Invoice → Room: Không biết hóa đơn cho phòng nào
-- MeterReading → Room: Không biết đọc điện nước phòng nào
-- MaintenanceRequest → Room: Không biết báo hỏng phòng nào
-- RoomAssignment → Room: Không biết assign vào phòng gì
-Nhiệm vụ:
-[ ] 1. Tạo Building entity (building_id, name, code, address, totalFloors)
-[ ] 2. Hoàn thiện Room entity với các fields:
-    - roomNumber (String, NOT NULL)
-    - floor (Integer, NOT NULL)
-    - building (ManyToOne → Building, NOT NULL)
-    - roomType (Enum: SINGLE, DOUBLE, QUAD, SIX_BED)
-    - capacity (Integer, NOT NULL)
-    - currentOccupancy (Integer, DEFAULT 0)
-    - pricePerMonth (BigDecimal, NOT NULL)
-    - status (Enum: AVAILABLE, OCCUPIED, MAINTENANCE, RESERVED)
-    - electricMeterNumber (String)
-    - waterMeterNumber (String)
-    - description (String)
-    - createdAt, updatedAt
-[ ] 3. Thêm bidirectional relationships:
-    - @OneToMany → contracts
-    - @OneToMany → roomAssignments
-    - @OneToMany → invoices
-    - @OneToMany → meterReadings
-    - @OneToMany → maintenanceRequests
-[ ] 4. Tạo migration script
-[ ] 5. Tạo RoomController + RoomService (CRUD + search/filter)
-[ ] 6. Tạo BuildingController + BuildingService (CRUD)
-[ ] 7. Test với data mẫu
-Files cần tạo/sửa:
-- entity/Building.java (NEW)
-- entity/Room.java (FIX - hiện chỉ có ID)
-- entity/enums/RoomType.java (NEW)
-- entity/enums/RoomStatus.java (NEW)
-- repository/BuildingRepository.java (NEW)
-- repository/RoomRepository.java (đã có, cần update)
-- service/BuildingService.java (NEW)
-- service/RoomService.java (NEW)
-- controller/BuildingController.java (NEW)
-- controller/RoomController.java (NEW)
-- dto/request/BuildingRequest.java (NEW)
-- dto/request/RoomRequest.java (NEW)
-- dto/response/BuildingResponse.java (NEW)
-- dto/response/RoomResponse.java (NEW)
-- mapper/BuildingMapper.java (NEW)
-- mapper/RoomMapper.java (NEW)
-- resources/db/migration/V3__create_buildings_and_complete_rooms.sql (NEW)
-2. Invoice Logic - SAI NGHIỆP VỤ ⚠️⚠️
-Mức độ: HIGH  
-Thời gian: 2-3 giờ  
-Deadline: Trong 2 ngày
-Vấn đề:
-// Invoice.java - dòng 47-53
-@ManyToOne(fetch = FetchType.LAZY)
-@JoinColumn(name = "room_id")
-private Room room;  // ⚠️ nullable
+- Trang chủ giới thiệu ký túc xá, tra cứu danh sách phòng và xem chi tiết phòng trống
 
-@ManyToOne(fetch = FetchType.LAZY)
-@JoinColumn(name = "contract_id")
-private Contract contract;  // ⚠️ nullable
+**Sinh viên (STUDENT)**
 
-// ❌ CẢ HAI đều nullable → Invoice có thể không link tới gì!
-Logic đúng:
-- DEPOSIT invoice → chỉ cần contract (tiền cọc theo hợp đồng)
-- ROOM_FEE invoice → chỉ cần contract (tiền phòng theo hợp đồng)
-- UTILITY invoice → cần CẢ HAI room + contract (điện nước)
-Nhiệm vụ:
-[ ] 1. Thêm validation trong InvoiceService.createInvoice():
-    - if (type == DEPOSIT || type == ROOM_FEE) → require contract
-    - if (type == UTILITY) → require both room and contract
-[ ] 2. Thêm unique constraint cho deposit invoice:
-    CREATE UNIQUE INDEX uk_invoices_contract_deposit 
-    ON invoices (contract_id) WHERE invoice_type = 'DEPOSIT';
-[ ] 3. Thêm audit fields (createdAt, updatedAt) vào Invoice entity
-[ ] 4. Thêm indexes:
-    - idx_invoices_status_due_date (status, due_date)
-    - idx_invoices_contract (contract_id)
-[ ] 5. Test validation với unit tests
-3. Notification Entity - HOÀN TOÀN RỖNG ⚠️
-Mức độ: HIGH  
-Thời gian: 1 ngày  
-Deadline: Trong 3 ngày
-Hiện trạng:
-public class Notification {
-    // ❌ Empty class - không có fields, không có logic
-}
-Nhiệm vụ:
-[ ] 1. Hoàn thiện Notification entity:
-    - id (Long, PRIMARY KEY)
-    - user (ManyToOne → User, NOT NULL)
-    - title (String, NOT NULL)
-    - message (String, NOT NULL)
-    - type (Enum: MAINTENANCE, CONTRACT, INVOICE, SYSTEM)
-    - isRead (Boolean, DEFAULT false)
-    - createdAt (LocalDateTime, NOT NULL)
-[ ] 2. Tạo NotificationService:
-    - createNotification(userId, title, message, type)
-    - getMyNotifications(userId, pageable)
-    - markAsRead(notificationId, userId)
-    - markAllAsRead(userId)
-    - countUnread(userId)
-[ ] 3. Tạo NotificationController:
-    GET  /api/v1/student/notifications
-    GET  /api/v1/student/notifications/unread-count
-    PATCH /api/v1/student/notifications/{id}/read
-    PATCH /api/v1/student/notifications/read-all
-[ ] 4. Integration points:
-    - MaintenanceService.updateStatus() → notify student
-    - InvoiceService.createInvoice() → notify student
-    - ContractService.updateStatus() → notify student
-    - DepositService.confirmDepositPaid() → notify student
-[ ] 5. Tạo migration script
-[ ] 6. Test tích hợp
-⚠️ VẤN ĐỀ QUAN TRỌNG (HIGH) - CẦN FIX TRONG TUẦN
-4. Contract Lifecycle - Thiếu 40% chức năng
-Mức độ: HIGH  
-Thời gian: 1-1.5 ngày  
-Deadline: Trong 5 ngày
-Đã có:
-- Create contract (PENDING)
-- Update/cancel PENDING contract
-- Activate contract khi deposit paid (trong DepositService)
-Thiếu:
-[ ] 1. Manual activate endpoint:
-    PATCH /api/v1/manager/contracts/{id}/activate
-    - ContractService.activateContract(contractId)
-    - Validate: status = PENDING
-    - Change: PENDING → ACTIVE
-    - Create RoomAssignment automatically
-[ ] 2. Terminate endpoint (chấm dứt sớm):
-    PATCH /api/v1/manager/contracts/{id}/terminate
-    Body: { "reason": "Student withdrew", "terminationDate": "2026-12-01" }
-    - Validate: status = ACTIVE
-    - Check: No unpaid invoices or require payment first
-    - Change: ACTIVE → TERMINATED
-    - Update RoomAssignment: CHECKED_IN → CHECKED_OUT
-    - Calculate refund if applicable
-[ ] 3. Expire endpoint (hết hạn):
-    PATCH /api/v1/manager/contracts/{id}/expire
-    - Validate: endDate < now
-    - Change: ACTIVE → EXPIRED
-    - Notify student
-[ ] 4. Renewal workflow:
-    POST /api/v1/manager/contracts/{id}/renew
-    Body: { "newEndDate": "2027-06-30", "newMonthlyRent": 1500000 }
-    - Validate: current contract ACTIVE or EXPIRED
-    - Create new Contract linked to old one (previousContractId field)
-    - Same room, same student
-    - New startDate = old endDate + 1 day
-    - Status = PENDING (wait for deposit)
-[ ] 5. Auto-expiry scheduler:
-    - Cron job chạy daily
-    - Find contracts: status = ACTIVE AND endDate < now
-    - Change: ACTIVE → EXPIRED
-    - Notify students
-[ ] 6. Thêm fields vào Contract entity:
-    - previousContractId (Long, nullable) - for renewal tracking
-    - terminationReason (String, nullable)
-    - actualEndDate (LocalDateTime, nullable) - for early termination
-[ ] 7. Thêm bidirectional relationship:
-    @OneToMany(mappedBy = "contract")
-    private List<RoomAssignment> roomAssignments;
-    @OneToMany(mappedBy = "contract")
-    private List<Invoice> invoices;
-5. Check-in/out Enhancement - Thiếu Meter Reading & Inspection
-Mức độ: HIGH  
-Thời gian: 1 ngày  
-Deadline: Trong 5 ngày
-Đã có:
-- Check-in: ASSIGNED → CHECKED_IN
-- Check-out: CHECKED_IN → CHECKED_OUT (kiểm tra unpaid invoices)
-Thiếu:
-[ ] 1. Enhance check-in request DTO:
-    POST /api/v1/manager/contracts/{contractId}/check-in
-    Body: {
-      "initialElectricReading": 1500,
-      "initialWaterReading": 200,
-      "roomCondition": "GOOD", // Enum: EXCELLENT, GOOD, FAIR, POOR
-      "inspectionNotes": "All facilities working properly",
-      "damages": [] // Array of existing damages if any
-    }
-[ ] 2. Check-in logic:
-    - Create MeterReading (electric & water initial readings)
-    - Store room inspection data
-    - Take photos (optional, future enhancement)
-    - Update RoomAssignment: ASSIGNED → CHECKED_IN
-    - Update Room.currentOccupancy++
-[ ] 3. Enhance check-out request DTO:
-    POST /api/v1/manager/contracts/{contractId}/check-out
-    Body: {
-      "finalElectricReading": 2000,
-      "finalWaterReading": 250,
-      "roomCondition": "GOOD",
-      "inspectionNotes": "Minor wall stains",
-      "damages": ["Stained wall near bed"],
-      "damagePhotos": [],
-      "depositDeduction": 200000,
-      "deductionReason": "Wall cleaning required"
-    }
-[ ] 4. Check-out logic:
-    - Create final MeterReading
-    - Generate final utility invoice automatically
-    - Check all invoices paid
-    - Calculate deposit refund = depositAmount - deductionAmount
-    - Store inspection report
-    - Update RoomAssignment: CHECKED_IN → CHECKED_OUT
-    - Update Room.currentOccupancy--
-    - Update Contract: ACTIVE → TERMINATED or EXPIRED
-[ ] 5. Create entities:
-    - RoomInspection (id, roomAssignment, inspectionType (CHECK_IN/CHECK_OUT), condition, notes, damages, photos, inspectedBy, inspectedAt)
-[ ] 6. Thêm MeterReadingController + Service:
-    POST   /api/v1/manager/meter-readings
-    GET    /api/v1/manager/rooms/{roomId}/meter-readings
-    PATCH  /api/v1/manager/meter-readings/{id}/confirm
-6. Payment System - THIẾU HOÀN TOÀN
-Mức độ: HIGH  
-Thời gian: 2 ngày  
-Deadline: Trong 1 tuần
-Hiện trạng:
-- DepositService có method confirmDepositPaid() nhưng không có cách gọi
-- Không có cách record payment cho invoices
-Nhiệm vụ:
-[ ] 1. Tạo Payment entity:
-    - id (Long, PRIMARY KEY)
-    - invoice (ManyToOne → Invoice, NOT NULL)
-    - amount (BigDecimal, NOT NULL)
-    - paymentMethod (Enum: CASH, BANK_TRANSFER, MOMO, VNPAY)
-    - transactionId (String) - mã GD từ ngân hàng
-    - status (Enum: PENDING, COMPLETED, FAILED)
-    - paidAt (LocalDateTime, NOT NULL)
-    - recordedBy (ManyToOne → User)
-    - notes (String)
-    - createdAt (LocalDateTime)
-[ ] 2. Tạo PaymentService:
-    - recordPayment(invoiceId, amount, method, transactionId)
-    - Validate: amount == invoice.totalAmount (or support partial)
-    - Update Invoice.status = PAID
-    - If invoice.type == DEPOSIT → call DepositService.confirmDepositPaid()
-    - Create Payment record
-    - Notify student
-[ ] 3. Tạo PaymentController:
-    POST /api/v1/manager/payments
-    GET  /api/v1/manager/payments/{invoiceId}
-    GET  /api/v1/student/payments (own payment history)
-[ ] 4. Thêm payment history trong InvoiceResponse
-[ ] 5. Tạo DTO:
-    - PaymentRecordRequest (invoiceId, amount, method, transactionId, notes)
-    - PaymentResponse (id, invoiceId, amount, method, status, paidAt)
-[ ] 6. Migration script
-[ ] 7. Integration tests
-📋 VẤN ĐỀ TRUNG BÌNH (MEDIUM) - CẦN FIX SAU
-7. Database Naming Consistency
-Mức độ: MEDIUM  
-Thời gian: 3-4 giờ  
-Deadline: Trong 2 tuần
-Vấn đề:
-- Không thống nhất tên Primary Key: id vs contractId vs assignmentId
-- Không thống nhất tên status field: status vs maintenanceStatus vs readingStatus
-- Một số entity thiếu updatedAt
-Nhiệm vụ:
-[ ] 1. Chuẩn hóa Primary Key (tất cả dùng 'id'):
-    - Contract: contractId → id
-    - Invoice: invoiceId → id
-    - InvoiceDetail: detailId → id
-    - RoomAssignment: assignmentId → id
-    - MeterReading: readingId → id
-    - MaintenanceRequest: ✓ đã dùng id
-[ ] 2. Chuẩn hóa status fields:
-    - MaintenanceRequest: maintenanceStatus → status
-    - MeterReading: readingStatus → status
-[ ] 3. Thêm updatedAt cho:
-    - Invoice (hiện thiếu audit fields)
-    - InvoiceDetail
-    - RoomAssignment (hiện chỉ có assignedAt)
-    - MeterReading (hiện chỉ có createdAt)
-[ ] 4. Tạo migration scripts để rename columns
-[ ] 5. Update tất cả references trong code
-[ ] 6. Update repositories, services, controllers
-8. Missing Database Constraints
-Mức độ: MEDIUM  
-Thời gian: 2-3 giờ  
-Deadline: Trong 2 tuần
-Nhiệm vụ:
-[ ] 1. Unique Constraints:
-    -- Room: 1 building không có 2 phòng cùng số
-    ALTER TABLE rooms ADD CONSTRAINT uk_rooms_building_room 
-        UNIQUE (building_id, room_number);
-    
-    -- Contract: 1 student không có 2 contract ACTIVE cùng lúc
-    CREATE UNIQUE INDEX uk_contracts_student_active 
-        ON contracts (student_id) WHERE status = 'ACTIVE';
-    
-    -- RoomAssignment: 1 contract không có 2 assignment CHECKED_IN
-    CREATE UNIQUE INDEX uk_room_assignments_contract_active 
-        ON room_assignments (contract_id) WHERE status = 'CHECKED_IN';
+- Dashboard phòng đang ở (MyRoomDashboard), hồ sơ cá nhân
+- Tìm phòng trống, đăng ký nội trú theo từng phòng (RoomFinder, RoomRegister)
+- Hợp đồng của tôi + bản vẽ luồng ResidencePage; gia hạn hợp đồng, chuyển phòng, trả phòng — mỗi loại một trang yêu cầu riêng
+- Hóa đơn và thanh toán: tạo mã QR, xem kết quả thanh toán (PaymentResult)
+- Báo cáo sự cố bảo trì: tạo mới, xem chi tiết, theo dõi tiến xử lý
+- Thông báo (đếm chưa đọc), chat trực tiếp với quản lý (ChatManager)
 
-[ ] 2. Check Constraints:
-    -- Contract: startDate < endDate
-    ALTER TABLE contracts ADD CONSTRAINT chk_contracts_dates 
-        CHECK (start_date < end_date);
-    
-    -- Invoice: totalAmount >= 0
-    ALTER TABLE invoices ADD CONSTRAINT chk_invoices_amount 
-        CHECK (total_amount >= 0);
-    
-    -- Room: capacity > 0 AND currentOccupancy >= 0 AND currentOccupancy <= capacity
-    ALTER TABLE rooms ADD CONSTRAINT chk_rooms_occupancy 
-        CHECK (capacity > 0 AND current_occupancy >= 0 AND current_occupancy <= capacity);
-    
-    -- MeterReading: electricityNew >= electricityOld
-    ALTER TABLE meter_readings ADD CONSTRAINT chk_meter_readings_electricity 
-        CHECK (electricity_reading_new >= electricity_reading_old);
+**Quản lý (MANAGER)**
 
-[ ] 3. Indexes quan trọng:
-    CREATE INDEX idx_contracts_status ON contracts (status);
-    CREATE INDEX idx_contracts_student ON contracts (student_id);
-    CREATE INDEX idx_invoices_status_due_date ON invoices (status, due_date);
-    CREATE INDEX idx_maintenance_status_priority ON maintenance_requests (status, priority);
-    CREATE INDEX idx_room_assignments_student ON room_assignments (student_id);
-9. Missing Bidirectional Relationships
-Mức độ: MEDIUM  
-Thời gian: 2 giờ  
-Deadline: Trong 2 tuần
-Nhiệm vụ:
-[ ] 1. Student entity - thêm back-references:
-    @OneToMany(mappedBy = "student")
-    private List<Contract> contracts;
-    
-    @OneToMany(mappedBy = "student")
-    private List<MaintenanceRequest> maintenanceRequests;
-    
-    @OneToMany(mappedBy = "student")
-    private List<RoomAssignment> roomAssignments;
+- Dashboard tổng hợp biểu đồ (Recharts)
+- Tòa nhà: danh sách + chi tiết; phòng: tạo/sửa/danh sách theo tòa
+- Cư dân: danh sách sinh viên + chi tiết từng người
+- Đăng ký nội trú: duyệt đơn (RegistrationList/Detail)
+- Hợp đồng: danh sách dùng chung, chi tiết hợp đồng
+- Tài chính: hóa đơn (tạo mới, danh sách, chi tiết), giao dịch Sepay (danh sách + chi tiết từng giao dịch)
+- Bảo trì: xử lý sự cố; Thông báo: soạn gửi thông báo đến sinh viên (NotifyCreate)
+- Chat với sinh viên (ChatList)
 
-[ ] 2. User entity - thêm back-references:
-    @OneToMany(mappedBy = "user")
-    private List<RefreshToken> refreshTokens;
-    
-    @OneToMany(mappedBy = "user")
-    private List<EmailVerification> emailVerifications;
+## 2. Bản đồ trang (routes thật từ `src/routes/pageMap.js`)
 
-[ ] 3. Contract entity - thêm back-references:
-    @OneToMany(mappedBy = "contract")
-    private List<RoomAssignment> roomAssignments;
-    
-    @OneToMany(mappedBy = "contract")
-    private List<Invoice> invoices;
+Guard phân quyền nằm ở `routes/`: `ProtectRoute` (chặn chưa đăng nhập), `AuthRoute` (đã đăng nhập thì khỏi vào trang login), `StudentRoomGate` (kiểm tra sinh viên đã có phòng).
 
-[ ] 4. Room entity - thêm back-references (khi Room hoàn thiện):
-    @OneToMany(mappedBy = "room")
-    private List<Contract> contracts;
-    
-    @OneToMany(mappedBy = "room")
-    private List<RoomAssignment> roomAssignments;
-    
-    @OneToMany(mappedBy = "room")
-    private List<Invoice> invoices;
-    
-    @OneToMany(mappedBy = "room")
-    private List<MeterReading> meterReadings;
-    
-    @OneToMany(mappedBy = "room")
-    private List<MaintenanceRequest> maintenanceRequests;
+### Khách & chung
 
-[ ] 5. Test lazy loading không gây N+1 queries
-🔮 MODULE MỚI CẦN IMPLEMENT (LOW) - SAU KHI FIX XON
-10. Module 2: ResidenceTerm, DormApplication, RoomAssignment
-Mức độ: LOW (chờ team khác)  
-Thời gian: 5-7 ngày  
-Deadline: Sau khi fix critical issues
-Nhiệm vụ:
-[ ] 1. ResidenceTerm entity + CRUD:
-    - id, termCode, name, startDate, endDate
-    - applicationStartDate, applicationEndDate
-    - status (UPCOMING, OPEN, CLOSED, ACTIVE, ENDED)
-[ ] 2. DormApplication entity + workflow:
-    - id, student, residenceTerm, preferredRoomType
-    - preferredBuilding, status (DRAFT, SUBMITTED, APPROVED, REJECTED)
-    - reviewedBy, reviewedAt, rejectionReason
-[ ] 3. ApplicationController:
-    POST   /api/v1/student/applications (submit)
-    GET    /api/v1/student/applications (own applications)
-    GET    /api/v1/manager/applications (all, filterable)
-    PATCH  /api/v1/manager/applications/{id}/approve
-    PATCH  /api/v1/manager/applications/{id}/reject
-[ ] 4. ApplicationService:
-    - submitApplication() - validate term is OPEN
-    - approveApplication() - check room availability, create Contract DRAFT
-    - rejectApplication() - require reason
-[ ] 5. RoomAssignmentService:
-    - assignRoom(contractId, roomId) - check capacity, pessimistic locking
-    - Prevent overbooking with: currentOccupancy < capacity
-[ ] 6. Integration:
-    - Application APPROVED → create Contract PENDING
-    - Contract ACTIVE → create RoomAssignment ASSIGNED
-11. Dashboard & Analytics
-Mức độ: LOW  
-Thời gian: 2-3 ngày  
-Deadline: Sau khi fix critical issues
-Nhiệm vụ:
-[ ] 1. DashboardController:
-    GET /api/v1/manager/dashboard/revenue
-    GET /api/v1/manager/dashboard/occupancy
-    GET /api/v1/manager/dashboard/invoices
-    GET /api/v1/manager/dashboard/maintenance
-    GET /api/v1/manager/dashboard/contracts
-[ ] 2. DashboardService với native queries:
-    - getRevenueStats(startDate, endDate)
-      * Total revenue
-      * Revenue by building
-      * Revenue by invoice type
-      * Month-over-month comparison
-    - getOccupancyStats()
-      * Total rooms vs occupied rooms
-      * Occupancy rate by building
-      * Available rooms by room type
-    - getInvoiceStats()
-      * Total invoices by status (PAID, UNPAID, OVERDUE)
-      * Total unpaid amount
-      * Overdue invoices count
-    - getMaintenanceStats()
-      * Requests by status
-      * Requests by priority
-      * Average resolution time
-    - getContractStats()
-      * Active contracts count
-      * Expiring soon (within 30 days)
-      * Pending contracts awaiting deposit
-📊 ĐỘ ƯU TIÊN & TIMELINE
-TUẦN 1 (CRITICAL - Không làm không chạy được)
-Ngày 1-2: Room & Building entities (6-8 giờ)
-Ngày 2-3: Invoice logic fix + Notification entity (8 giờ)
-Ngày 4-5: Contract lifecycle enhancement (12 giờ)
-TUẦN 2 (HIGH - Cần cho nghiệp vụ đầy đủ)
-Ngày 6-7: Check-in/out enhancement (8 giờ)
-Ngày 8-9: Payment system (16 giờ)
-Ngày 10: Testing & bug fixes (8 giờ)
-TUẦN 3-4 (MEDIUM - Code quality & optimization)
-Tuần 3: Database naming consistency + constraints (16 giờ)
-Tuần 4: Bidirectional relationships + N+1 query fixes (8 giờ)
-SAU ĐÓ (LOW - New features)
-Sprint 1: Module 2 - ResidenceTerm, DormApplication (40 giờ)
-Sprint 2: Dashboard & Analytics (20 giờ)
-✅ CHECKLIST TRƯỚC KHI MERGE
-Code Quality
-[ ] Tất cả entities có đủ fields theo nghiệp vụ
-[ ] Tất cả relationships được map đúng (bidirectional)
-[ ] Primary keys thống nhất (dùng 'id')
-[ ] Status fields thống nhất
-[ ] Tất cả entities có createdAt, updatedAt
-[ ] Tất cả @ManyToOne dùng LAZY fetch
-[ ] Có unique constraints và check constraints cần thiết
-[ ] Có indexes trên foreign keys và search fields
-Business Logic
-[ ] Contract lifecycle đầy đủ (create, activate, terminate, expire, renew)
-[ ] Invoice validation theo type (DEPOSIT, ROOM_FEE, UTILITY)
-[ ] Check-in/out có meter reading và room inspection
-[ ] Payment workflow hoàn chỉnh
-[ ] Notification được gửi đúng các events
-[ ] Room occupancy được update đúng
-Testing
-[ ] Unit tests cho services chính
-[ ] Integration tests cho workflows
-[ ] Test với data mẫu đầy đủ
-[ ] Test concurrent operations (pessimistic locking)
-[ ] Test validation constraints
-Documentation
-[ ] API documentation (Swagger/OpenAPI)
-[ ] Database schema diagram (ERD)
-[ ] README hướng dẫn setup
-[ ] Business logic documentation
-🎯 METRICS ĐẠT 100%
-Module	Current
-Auth & Security	100%
-Student Profile	100%
-Maintenance	100%
-Notification	0%
-Room & Building	10%
-Contract	60%
-Check-in/out	60%
-Invoice & Billing	100%
-Payment	0%
-Dashboard	0%
-TỔNG	60%
-📞 HỖ TRỢ & LIÊN HỆ
-Câu hỏi nghiệp vụ:
-- Contract-RoomAssignment: 1:1 hay 1:N? (Có cho chuyển phòng giữa kỳ không?)
-- Deposit deduction: Có hỗ trợ trừ tiền cọc khi có hư hỏng không?
-- Payment: Có hỗ trợ partial payment không hay chỉ full payment?
-Cần xác nhận:
-- Database migration strategy (Flyway/Liquibase?)
-- Naming convention cuối cùng (contractId → id?)
-- Audit logging requirements
-- Rate limiting strategy
-Tài liệu tham khảo:
-- DormHub Business Requirements v1.1 (./DormHub_Business_Requirements_v1.1.md)
-- Code Review Report (./code_review.md)
-Cập nhật cuối: 01/11/2026 14:11 ICT
+| Đường dẫn | Trang |
+|---|---|
+| `/` | Trang chủ |
+| `/rooms`, `/rooms/:id` | Danh sách phòng · Chi tiết phòng |
+| `/login`, `/verify-email`, `/forgot-password`, `/reset-password` | Đăng nhập, xác thực OTP, quên/đặt lại mật khẩu |
 
-Tôi sẽ tạo file này vào project:
-→Read DormHub_Backend 
-Tôi sẽ tạo file markdown về nhiệm vụ cần làm tại thư mục backend:
-→Read DormHub_Backend\code_review.md [limit=10]
-✱Glob "**/*.md" in DormHub_Backend (3 matches)
-Tôi sẽ tạo file markdown chi tiết về nhiệm vụ cần làm hiện tại:
-# NHIỆM VỤ CẦN LÀM NGAY - DORMHUB BACKEND
+### Sinh viên
 
-**Dự án:** DormHub - Hệ thống quản lý ký túc xá sinh viên  
-**Ngày tạo:** 01/11/2026  
-**Trạng thái hiện tại:** 60% hoàn thiện  
-**Ưu tiên:** CRITICAL - Cần fix trước khi tiếp tục phát triển
+| Đường dẫn | Trang |
+|---|---|
+| `/student` | Dashboard phòng của tôi |
+| `/student/profile` | Hồ sơ cá nhân |
+| `/student/rooms`, `/student/rooms/:id` | Tìm phòng · Chi tiết phòng |
+| `/student/applications/new` | Đăng ký nội trú |
+| `/student/residence`, `/student/room-contract` | Trang lưu trú / hợp đồng |
+| `/student/contracts`, `/student/invoices`, `/student/invoices/:id` | Hợp đồng · Hóa đơn (dùng chung với manager) |
+| `/student/contracts/:contractId/renewal` | Gửi yêu cầu gia hạn |
+| `/student/room-transfer-requests/new`, `/student/checkout-requests/new` | Yêu cầu chuyển phòng · Trả phòng |
+| `/student/maintenance`, `/student/maintenance/new`, `/student/maintenance/:id` | Bảo trì: danh sách · tạo · chi tiết |
+| `/student/invoices/:id/payments` → `/student/payment-result` | Thanh toán QR · Kết quả |
+| `/student/notifications`, `/student/chat` | Thông báo · Chat với quản lý |
 
----
+### Quản lý
 
-## 📊 TỔNG QUAN HIỆN TRẠNG
+| Đường dẫn | Trang |
+|---|---|
+| `/manager` | Dashboard |
+| `/manager/buildings`, `/manager/buildings/:id` | Tòa nhà: danh sách · chi tiết |
+| `/manager/rooms`, `/manager/rooms/list`, `/manager/rooms/new`, `/manager/rooms/:id/edit` | Phòng: nhóm trang · danh sách · tạo · sửa |
+| `/manager/residents`, `/manager/residents/:id` | Cư dân: danh sách · chi tiết |
+| `/manager/applications`, `/manager/applications/:id` | Duyệt đăng ký nội trú |
+| `/manager/contracts`, `/manager/contracts/list`, `/manager/contracts/:id` | Hợp đồng |
+| `/manager/finance` | Nhóm trang tài chính (hóa đơn, Sepay) |
+| `/manager/invoices`, `/manager/invoices/new`, `/manager/invoices/:id` | Hóa đơn: danh sách · tạo · chi tiết |
+| `/manager/sepay`, `/manager/sepay/:id` | Giao dịch Sepay: danh sách · chi tiết |
+| `/manager/maintenance`, `/manager/maintenance/list`, `/manager/maintenance/new` | Bảo trì |
+| `/manager/notifications` → `/send-to-students` | Soạn và gửi thông báo |
+| `/manager/chat` | Chat với sinh viên |
 
-### ✅ Đã hoàn thành (90-100%)
-- **Module 1**: Auth (JWT, OTP, Login/Register) - 100%
-- **Module 1**: Student Profile (CRUD + Search) - 100%
-- **Module 1**: Maintenance Request (Workflow đầy đủ) - 100%
-- **Module 4**: Invoice & Billing (Auto-generation, Scheduler) - 100%
+## 3. Công nghệ
 
-### ⚠️ Hoàn thành một phần (40-70%)
-- **Module 3**: Contract (thiếu lifecycle: activate, terminate, renew) - 60%
-- **Module 3**: Check-in/out (thiếu meter reading, room inspection) - 60%
-- **Module 4**: Dashboard (thiếu hoàn toàn) - 0%
+| Thành phần | Công nghệ |
+|---|---|
+| Framework UI | React 19 + Vite 8 |
+| Style | Tailwind CSS 4 (`@tailwindcss/vite`), shadcn/ui (Base UI), `tw-animate-css`, Motion (animation) |
+| Điều hướng | React Router DOM 7 + guard routes (`ProtectRoute`, `AuthRoute`, `StudentRoomGate`) |
+| Biểu đồ | Recharts 3 |
+| UX khác | Sonner (toast), Lucide icons, Day.js, Marked (render markdown) |
+| AI | Chatbot gọi API tương thích OpenAI qua proxy `/ai-proxy` |
 
-### ❌ Chưa hoàn thành (0-10%)
-- **Module 1**: Notification System (entity rỗng) - 0%
-- **Module 2**: ResidenceTerm, Building, Room, DormApplication - 10%
-- **Module 4**: Payment System - 0%
+## 4. Yêu cầu môi trường
 
----
+- **Node.js ≥ 20.19** (Vite 8 yêu cầu) và npm 10+
+- Backend DormHub đang chạy (mặc định `http://localhost:8080`)
+## 5. Cài đặt và chạy
 
-## 🚨 VẤN ĐỀ NGHIÊM TRỌNG (CRITICAL) - BẮT BUỘC FIX NGAY
+```bash
+npm install          # cài dependencies
+cp .env.example .env # tạo file môi trường (xem bảng dưới)
+npm run dev          # chạy dev server tại http://localhost:5173
+```
 
-### 1. Room Entity - HOÀN TOÀN RỖNG ⚠️⚠️⚠️
-**Mức độ:** BLOCKING (Chặn toàn bộ hệ thống)  
-**Thời gian:** 4-6 giờ  
-**Deadline:** Trong 1 ngày
+### Biến môi trường (`.env`)
 
-**Hiện trạng:**
-```java
-@Entity
-@Table(name = "rooms")
-public class Room {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-    // ❌ KHÔNG CÓ GÌ KHÁC!
-}
-Hậu quả:
-- Contract → Room: Không biết phòng số mấy, giá bao nhiêu
-- Invoice → Room: Không biết hóa đơn cho phòng nào
-- MeterReading → Room: Không biết đọc điện nước phòng nào
-- MaintenanceRequest → Room: Không biết báo hỏng phòng nào
-- RoomAssignment → Room: Không biết assign vào phòng gì
-Nhiệm vụ:
-[ ] 1. Tạo Building entity (building_id, name, code, address, totalFloors)
-[ ] 2. Hoàn thiện Room entity với các fields:
-    - roomNumber (String, NOT NULL)
-    - floor (Integer, NOT NULL)
-    - building (ManyToOne → Building, NOT NULL)
-    - roomType (Enum: SINGLE, DOUBLE, QUAD, SIX_BED)
-    - capacity (Integer, NOT NULL)
-    - currentOccupancy (Integer, DEFAULT 0)
-    - pricePerMonth (BigDecimal, NOT NULL)
-    - status (Enum: AVAILABLE, OCCUPIED, MAINTENANCE, RESERVED)
-    - electricMeterNumber (String)
-    - waterMeterNumber (String)
-    - description (String)
-    - createdAt, updatedAt
-[ ] 3. Thêm bidirectional relationships:
-    - @OneToMany → contracts
-    - @OneToMany → roomAssignments
-    - @OneToMany → invoices
-    - @OneToMany → meterReadings
-    - @OneToMany → maintenanceRequests
-[ ] 4. Tạo migration script
-[ ] 5. Tạo RoomController + RoomService (CRUD + search/filter)
-[ ] 6. Tạo BuildingController + BuildingService (CRUD)
-[ ] 7. Test với data mẫu
-Files cần tạo/sửa:
-- entity/Building.java (NEW)
-- entity/Room.java (FIX - hiện chỉ có ID)
-- entity/enums/RoomType.java (NEW)
-- entity/enums/RoomStatus.java (NEW)
-- repository/BuildingRepository.java (NEW)
-- repository/RoomRepository.java (đã có, cần update)
-- service/BuildingService.java (NEW)
-- service/RoomService.java (NEW)
-- controller/BuildingController.java (NEW)
-- controller/RoomController.java (NEW)
-- dto/request/BuildingRequest.java (NEW)
-- dto/request/RoomRequest.java (NEW)
-- dto/response/BuildingResponse.java (NEW)
-- dto/response/RoomResponse.java (NEW)
-- mapper/BuildingMapper.java (NEW)
-- mapper/RoomMapper.java (NEW)
-- resources/db/migration/V3__create_buildings_and_complete_rooms.sql (NEW)
-2. Invoice Logic - SAI NGHIỆP VỤ ⚠️⚠️
-Mức độ: HIGH  
-Thời gian: 2-3 giờ  
-Deadline: Trong 2 ngày
-Vấn đề:
-// Invoice.java - dòng 47-53
-@ManyToOne(fetch = FetchType.LAZY)
-@JoinColumn(name = "room_id")
-private Room room;  // ⚠️ nullable
+| Biến | Mặc định | Ý nghĩa |
+|---|---|---|
+| `VITE_API_BASE_URL` | `http://localhost:8080/api/v1` | Địa chỉ REST API backend |
+| `VITE_ENABLE_DEMO` | `false` | Bật dữ liệu demo trong bản production build (dev server luôn có demo) |
+| `VITE_AI_BASE_URL` | `/ai-proxy/v1` | Cơ sở URL chatbot AI — đi qua proxy của Vite/Vercel để tránh CORS |
+| `VITE_AI_API_KEY` | — | API key Groq (chỉ đặt trong `.env` local; **không** commit key) |
+| `VITE_AI_MODEL` | `openai/gpt-oss-120b` | Model cho chatbot |
 
-@ManyToOne(fetch = FetchType.LAZY)
-@JoinColumn(name = "contract_id")
-private Contract contract;  // ⚠️ nullable
+> ⚠️ Biến `VITE_*` được nhúng vào bundle JavaScript — mọi người dùng trang web đều nhìn thấy. Đừng bao giờ đặt secret thật trong biến `VITE_*`; API key AI nên chuyển sang proxy backend nếu dùng thật.
 
-// ❌ CẢ HAI đều nullable → Invoice có thể không link tới gì!
-Logic đúng:
-- DEPOSIT invoice → chỉ cần contract (tiền cọc theo hợp đồng)
-- ROOM_FEE invoice → chỉ cần contract (tiền phòng theo hợp đồng)
-- UTILITY invoice → cần CẢ HAI room + contract (điện nước)
-Nhiệm vụ:
-[ ] 1. Thêm validation trong InvoiceService.createInvoice():
-    - if (type == DEPOSIT || type == ROOM_FEE) → require contract
-    - if (type == UTILITY) → require both room and contract
-[ ] 2. Thêm unique constraint cho deposit invoice:
-    CREATE UNIQUE INDEX uk_invoices_contract_deposit 
-    ON invoices (contract_id) WHERE invoice_type = 'DEPOSIT';
-[ ] 3. Thêm audit fields (createdAt, updatedAt) vào Invoice entity
-[ ] 4. Thêm indexes:
-    - idx_invoices_status_due_date (status, due_date)
-    - idx_invoices_contract (contract_id)
-[ ] 5. Test validation với unit tests
-3. Notification Entity - HOÀN TOÀN RỖNG ⚠️
-Mức độ: HIGH  
-Thời gian: 1 ngày  
-Deadline: Trong 3 ngày
-Hiện trạng:
-public class Notification {
-    // ❌ Empty class - không có fields, không có logic
-}
-Nhiệm vụ:
-[ ] 1. Hoàn thiện Notification entity:
-    - id (Long, PRIMARY KEY)
-    - user (ManyToOne → User, NOT NULL)
-    - title (String, NOT NULL)
-    - message (String, NOT NULL)
-    - type (Enum: MAINTENANCE, CONTRACT, INVOICE, SYSTEM)
-    - isRead (Boolean, DEFAULT false)
-    - createdAt (LocalDateTime, NOT NULL)
-[ ] 2. Tạo NotificationService:
-    - createNotification(userId, title, message, type)
-    - getMyNotifications(userId, pageable)
-    - markAsRead(notificationId, userId)
-    - markAllAsRead(userId)
-    - countUnread(userId)
-[ ] 3. Tạo NotificationController:
-    GET  /api/v1/student/notifications
-    GET  /api/v1/student/notifications/unread-count
-    PATCH /api/v1/student/notifications/{id}/read
-    PATCH /api/v1/student/notifications/read-all
-[ ] 4. Integration points:
-    - MaintenanceService.updateStatus() → notify student
-    - InvoiceService.createInvoice() → notify student
-    - ContractService.updateStatus() → notify student
-    - DepositService.confirmDepositPaid() → notify student
-[ ] 5. Tạo migration script
-[ ] 6. Test tích hợp
-⚠️ VẤN ĐỀ QUAN TRỌNG (HIGH) - CẦN FIX TRONG TUẦN
-4. Contract Lifecycle - Thiếu 40% chức năng
-Mức độ: HIGH  
-Thời gian: 1-1.5 ngày  
-Deadline: Trong 5 ngày
-Đã có:
-- Create contract (PENDING)
-- Update/cancel PENDING contract
-- Activate contract khi deposit paid (trong DepositService)
-Thiếu:
-[ ] 1. Manual activate endpoint:
-    PATCH /api/v1/manager/contracts/{id}/activate
-    - ContractService.activateContract(contractId)
-    - Validate: status = PENDING
-    - Change: PENDING → ACTIVE
-    - Create RoomAssignment automatically
-[ ] 2. Terminate endpoint (chấm dứt sớm):
-    PATCH /api/v1/manager/contracts/{id}/terminate
-    Body: { "reason": "Student withdrew", "terminationDate": "2026-12-01" }
-    - Validate: status = ACTIVE
-    - Check: No unpaid invoices or require payment first
-    - Change: ACTIVE → TERMINATED
-    - Update RoomAssignment: CHECKED_IN → CHECKED_OUT
-    - Calculate refund if applicable
-[ ] 3. Expire endpoint (hết hạn):
-    PATCH /api/v1/manager/contracts/{id}/expire
-    - Validate: endDate < now
-    - Change: ACTIVE → EXPIRED
-    - Notify student
-[ ] 4. Renewal workflow:
-    POST /api/v1/manager/contracts/{id}/renew
-    Body: { "newEndDate": "2027-06-30", "newMonthlyRent": 1500000 }
-    - Validate: current contract ACTIVE or EXPIRED
-    - Create new Contract linked to old one (previousContractId field)
-    - Same room, same student
-    - New startDate = old endDate + 1 day
-    - Status = PENDING (wait for deposit)
-[ ] 5. Auto-expiry scheduler:
-    - Cron job chạy daily
-    - Find contracts: status = ACTIVE AND endDate < now
-    - Change: ACTIVE → EXPIRED
-    - Notify students
-[ ] 6. Thêm fields vào Contract entity:
-    - previousContractId (Long, nullable) - for renewal tracking
-    - terminationReason (String, nullable)
-    - actualEndDate (LocalDateTime, nullable) - for early termination
-[ ] 7. Thêm bidirectional relationship:
-    @OneToMany(mappedBy = "contract")
-    private List<RoomAssignment> roomAssignments;
-    @OneToMany(mappedBy = "contract")
-    private List<Invoice> invoices;
-5. Check-in/out Enhancement - Thiếu Meter Reading & Inspection
-Mức độ: HIGH  
-Thời gian: 1 ngày  
-Deadline: Trong 5 ngày
-Đã có:
-- Check-in: ASSIGNED → CHECKED_IN
-- Check-out: CHECKED_IN → CHECKED_OUT (kiểm tra unpaid invoices)
-Thiếu:
-[ ] 1. Enhance check-in request DTO:
-    POST /api/v1/manager/contracts/{contractId}/check-in
-    Body: {
-      "initialElectricReading": 1500,
-      "initialWaterReading": 200,
-      "roomCondition": "GOOD", // Enum: EXCELLENT, GOOD, FAIR, POOR
-      "inspectionNotes": "All facilities working properly",
-      "damages": [] // Array of existing damages if any
-    }
-[ ] 2. Check-in logic:
-    - Create MeterReading (electric & water initial readings)
-    - Store room inspection data
-    - Take photos (optional, future enhancement)
-    - Update RoomAssignment: ASSIGNED → CHECKED_IN
-    - Update Room.currentOccupancy++
-[ ] 3. Enhance check-out request DTO:
-    POST /api/v1/manager/contracts/{contractId}/check-out
-    Body: {
-      "finalElectricReading": 2000,
-      "finalWaterReading": 250,
-      "roomCondition": "GOOD",
-      "inspectionNotes": "Minor wall stains",
-      "damages": ["Stained wall near bed"],
-      "damagePhotos": [],
-      "depositDeduction": 200000,
-      "deductionReason": "Wall cleaning required"
-    }
-[ ] 4. Check-out logic:
-    - Create final MeterReading
-    - Generate final utility invoice automatically
-    - Check all invoices paid
-    - Calculate deposit refund = depositAmount - deductionAmount
-    - Store inspection report
-    - Update RoomAssignment: CHECKED_IN → CHECKED_OUT
-    - Update Room.currentOccupancy--
-    - Update Contract: ACTIVE → TERMINATED or EXPIRED
-[ ] 5. Create entities:
-    - RoomInspection (id, roomAssignment, inspectionType (CHECK_IN/CHECK_OUT), condition, notes, damages, photos, inspectedBy, inspectedAt)
-[ ] 6. Thêm MeterReadingController + Service:
-    POST   /api/v1/manager/meter-readings
-    GET    /api/v1/manager/rooms/{roomId}/meter-readings
-    PATCH  /api/v1/manager/meter-readings/{id}/confirm
-6. Payment System - THIẾU HOÀN TOÀN
-Mức độ: HIGH  
-Thời gian: 2 ngày  
-Deadline: Trong 1 tuần
-Hiện trạng:
-- DepositService có method confirmDepositPaid() nhưng không có cách gọi
-- Không có cách record payment cho invoices
-Nhiệm vụ:
-[ ] 1. Tạo Payment entity:
-    - id (Long, PRIMARY KEY)
-    - invoice (ManyToOne → Invoice, NOT NULL)
-    - amount (BigDecimal, NOT NULL)
-    - paymentMethod (Enum: CASH, BANK_TRANSFER, MOMO, VNPAY)
-    - transactionId (String) - mã GD từ ngân hàng
-    - status (Enum: PENDING, COMPLETED, FAILED)
-    - paidAt (LocalDateTime, NOT NULL)
-    - recordedBy (ManyToOne → User)
-    - notes (String)
-    - createdAt (LocalDateTime)
-[ ] 2. Tạo PaymentService:
-    - recordPayment(invoiceId, amount, method, transactionId)
-    - Validate: amount == invoice.totalAmount (or support partial)
-    - Update Invoice.status = PAID
-    - If invoice.type == DEPOSIT → call DepositService.confirmDepositPaid()
-    - Create Payment record
-    - Notify student
-[ ] 3. Tạo PaymentController:
-    POST /api/v1/manager/payments
-    GET  /api/v1/manager/payments/{invoiceId}
-    GET  /api/v1/student/payments (own payment history)
-[ ] 4. Thêm payment history trong InvoiceResponse
-[ ] 5. Tạo DTO:
-    - PaymentRecordRequest (invoiceId, amount, method, transactionId, notes)
-    - PaymentResponse (id, invoiceId, amount, method, status, paidAt)
-[ ] 6. Migration script
-[ ] 7. Integration tests
-📋 VẤN ĐỀ TRUNG BÌNH (MEDIUM) - CẦN FIX SAU
-7. Database Naming Consistency
-Mức độ: MEDIUM  
-Thời gian: 3-4 giờ  
-Deadline: Trong 2 tuần
-Vấn đề:
-- Không thống nhất tên Primary Key: id vs contractId vs assignmentId
-- Không thống nhất tên status field: status vs maintenanceStatus vs readingStatus
-- Một số entity thiếu updatedAt
-Nhiệm vụ:
-[ ] 1. Chuẩn hóa Primary Key (tất cả dùng 'id'):
-    - Contract: contractId → id
-    - Invoice: invoiceId → id
-    - InvoiceDetail: detailId → id
-    - RoomAssignment: assignmentId → id
-    - MeterReading: readingId → id
-    - MaintenanceRequest: ✓ đã dùng id
-[ ] 2. Chuẩn hóa status fields:
-    - MaintenanceRequest: maintenanceStatus → status
-    - MeterReading: readingStatus → status
-[ ] 3. Thêm updatedAt cho:
-    - Invoice (hiện thiếu audit fields)
-    - InvoiceDetail
-    - RoomAssignment (hiện chỉ có assignedAt)
-    - MeterReading (hiện chỉ có createdAt)
-[ ] 4. Tạo migration scripts để rename columns
-[ ] 5. Update tất cả references trong code
-[ ] 6. Update repositories, services, controllers
-8. Missing Database Constraints
-Mức độ: MEDIUM  
-Thời gian: 2-3 giờ  
-Deadline: Trong 2 tuần
-Nhiệm vụ:
-[ ] 1. Unique Constraints:
-    -- Room: 1 building không có 2 phòng cùng số
-    ALTER TABLE rooms ADD CONSTRAINT uk_rooms_building_room 
-        UNIQUE (building_id, room_number);
-    
-    -- Contract: 1 student không có 2 contract ACTIVE cùng lúc
-    CREATE UNIQUE INDEX uk_contracts_student_active 
-        ON contracts (student_id) WHERE status = 'ACTIVE';
-    
-    -- RoomAssignment: 1 contract không có 2 assignment CHECKED_IN
-    CREATE UNIQUE INDEX uk_room_assignments_contract_active 
-        ON room_assignments (contract_id) WHERE status = 'CHECKED_IN';
+## 6. Chatbot AI qua proxy
 
-[ ] 2. Check Constraints:
-    -- Contract: startDate < endDate
-    ALTER TABLE contracts ADD CONSTRAINT chk_contracts_dates 
-        CHECK (start_date < end_date);
-    
-    -- Invoice: totalAmount >= 0
-    ALTER TABLE invoices ADD CONSTRAINT chk_invoices_amount 
-        CHECK (total_amount >= 0);
-    
-    -- Room: capacity > 0 AND currentOccupancy >= 0 AND currentOccupancy <= capacity
-    ALTER TABLE rooms ADD CONSTRAINT chk_rooms_occupancy 
-        CHECK (capacity > 0 AND current_occupancy >= 0 AND current_occupancy <= capacity);
-    
-    -- MeterReading: electricityNew >= electricityOld
-    ALTER TABLE meter_readings ADD CONSTRAINT chk_meter_readings_electricity 
-        CHECK (electricity_reading_new >= electricity_reading_old);
+Lượt gọi AI đi qua đường dẫn `/ai-proxy` để tránh lỗi CORS và giấu URL gốc:
 
-[ ] 3. Indexes quan trọng:
-    CREATE INDEX idx_contracts_status ON contracts (status);
-    CREATE INDEX idx_contracts_student ON contracts (student_id);
-    CREATE INDEX idx_invoices_status_due_date ON invoices (status, due_date);
-    CREATE INDEX idx_maintenance_status_priority ON maintenance_requests (status, priority);
-    CREATE INDEX idx_room_assignments_student ON room_assignments (student_id);
-9. Missing Bidirectional Relationships
-Mức độ: MEDIUM  
-Thời gian: 2 giờ  
-Deadline: Trong 2 tuần
-Nhiệm vụ:
-[ ] 1. Student entity - thêm back-references:
-    @OneToMany(mappedBy = "student")
-    private List<Contract> contracts;
-    
-    @OneToMany(mappedBy = "student")
-    private List<MaintenanceRequest> maintenanceRequests;
-    
-    @OneToMany(mappedBy = "student")
-    private List<RoomAssignment> roomAssignments;
+- **Dev**: Vite proxy trong `vite.config.js` — `/ai-proxy` → `https://api.groq.com/openai`
+- **Production (Vercel)**: rewrite trong `vercel.json` — `/ai-proxy/:path*` → `https://api.groq.com/openai/:path*`
 
-[ ] 2. User entity - thêm back-references:
-    @OneToMany(mappedBy = "user")
-    private List<RefreshToken> refreshTokens;
-    
-    @OneToMany(mappedBy = "user")
-    private List<EmailVerification> emailVerifications;
+Chỉ cần đặt `VITE_AI_API_KEY` là chatbot hoạt động; không đặt thì các tính năng khác vẫn chạy bình thường.
 
-[ ] 3. Contract entity - thêm back-references:
-    @OneToMany(mappedBy = "contract")
-    private List<RoomAssignment> roomAssignments;
-    
-    @OneToMany(mappedBy = "contract")
-    private List<Invoice> invoices;
+## 7. Scripts
 
-[ ] 4. Room entity - thêm back-references (khi Room hoàn thiện):
-    @OneToMany(mappedBy = "room")
-    private List<Contract> contracts;
-    
-    @OneToMany(mappedBy = "room")
-    private List<RoomAssignment> roomAssignments;
-    
-    @OneToMany(mappedBy = "room")
-    private List<Invoice> invoices;
-    
-    @OneToMany(mappedBy = "room")
-    private List<MeterReading> meterReadings;
-    
-    @OneToMany(mappedBy = "room")
-    private List<MaintenanceRequest> maintenanceRequests;
+| Lệnh | Công dụng |
+|---|---|
+| `npm run dev` | Dev server với hot-reload (cổng 5173) |
+| `npm run build` | Build production vào `dist/` |
+| `npm run preview` | Chạy thử bản build production |
+| `npm run lint` | Kiểm tra ESLint toàn bộ mã nguồn |
 
-[ ] 5. Test lazy loading không gây N+1 queries
-🔮 MODULE MỚI CẦN IMPLEMENT (LOW) - SAU KHI FIX XONG
-10. Module 2: ResidenceTerm, DormApplication, RoomAssignment
-Mức độ: LOW (chờ team khác)  
-Thời gian: 5-7 ngày  
-Deadline: Sau khi fix critical issues
-Nhiệm vụ:
-[ ] 1. ResidenceTerm entity + CRUD:
-    - id, termCode, name, startDate, endDate
-    - applicationStartDate, applicationEndDate
-    - status (UPCOMING, OPEN, CLOSED, ACTIVE, ENDED)
-[ ] 2. DormApplication entity + workflow:
-    - id, student, residenceTerm, preferredRoomType
-    - preferredBuilding, status (DRAFT, SUBMITTED, APPROVED, REJECTED)
-    - reviewedBy, reviewedAt, rejectionReason
-[ ] 3. ApplicationController:
-    POST   /api/v1/student/applications (submit)
-    GET    /api/v1/student/applications (own applications)
-    GET    /api/v1/manager/applications (all, filterable)
-    PATCH  /api/v1/manager/applications/{id}/approve
-    PATCH  /api/v1/manager/applications/{id}/reject
-[ ] 4. ApplicationService:
-    - submitApplication() - validate term is OPEN
-    - approveApplication() - check room availability, create Contract DRAFT
-    - rejectApplication() - require reason
-[ ] 5. RoomAssignmentService:
-    - assignRoom(contractId, roomId) - check capacity, pessimistic locking
-    - Prevent overbooking with: currentOccupancy < capacity
-[ ] 6. Integration:
-    - Application APPROVED → create Contract PENDING
-    - Contract ACTIVE → create RoomAssignment ASSIGNED
-11. Dashboard & Analytics
-Mức độ: LOW  
-Thời gian: 2-3 ngày  
-Deadline: Sau khi fix critical issues
-Nhiệm vụ:
-[ ] 1. DashboardController:
-    GET /api/v1/manager/dashboard/revenue
-    GET /api/v1/manager/dashboard/occupancy
-    GET /api/v1/manager/dashboard/invoices
-    GET /api/v1/manager/dashboard/maintenance
-    GET /api/v1/manager/dashboard/contracts
-[ ] 2. DashboardService với native queries:
-    - getRevenueStats(startDate, endDate)
-      * Total revenue
-      * Revenue by building
-      * Revenue by invoice type
-      * Month-over-month comparison
-    - getOccupancyStats()
-      * Total rooms vs occupied rooms
-      * Occupancy rate by building
-      * Available rooms by room type
-    - getInvoiceStats()
-      * Total invoices by status (PAID, UNPAID, OVERDUE)
-      * Total unpaid amount
-      * Overdue invoices count
-    - getMaintenanceStats()
-      * Requests by status
-      * Requests by priority
-      * Average resolution time
-    - getContractStats()
-      * Active contracts count
-      * Expiring soon (within 30 days)
-      * Pending contracts awaiting deposit
-📊 ĐỘ ƯU TIÊN & TIMELINE
-TUẦN 1 (CRITICAL - Không làm không chạy được)
-Ngày 1-2: Room & Building entities (6-8 giờ)
-Ngày 2-3: Invoice logic fix + Notification entity (8 giờ)
-Ngày 4-5: Contract lifecycle enhancement (12 giờ)
-TUẦN 2 (HIGH - Cần cho nghiệp vụ đầy đủ)
-Ngày 6-7: Check-in/out enhancement (8 giờ)
-Ngày 8-9: Payment system (16 giờ)
-Ngày 10: Testing & bug fixes (8 giờ)
-TUẦN 3-4 (MEDIUM - Code quality & optimization)
-Tuần 3: Database naming consistency + constraints (16 giờ)
-Tuần 4: Bidirectional relationships + N+1 query fixes (8 giờ)
-SAU ĐÓ (LOW - New features)
-Sprint 1: Module 2 - ResidenceTerm, DormApplication (40 giờ)
-Sprint 2: Dashboard & Analytics (20 giờ)
-✅ CHECKLIST TRƯỚC KHI MERGE
-Code Quality
-[ ] Tất cả entities có đủ fields theo nghiệp vụ
-[ ] Tất cả relationships được map đúng (bidirectional)
-[ ] Primary keys thống nhất (dùng 'id')
-[ ] Status fields thống nhất
-[ ] Tất cả entities có createdAt, updatedAt
-[ ] Tất cả @ManyToOne dùng LAZY fetch
-[ ] Có unique constraints và check constraints cần thiết
-[ ] Có indexes trên foreign keys và search fields
-Business Logic
-[ ] Contract lifecycle đầy đủ (create, activate, terminate, expire, renew)
-[ ] Invoice validation theo type (DEPOSIT, ROOM_FEE, UTILITY)
-[ ] Check-in/out có meter reading và room inspection
-[ ] Payment workflow hoàn chỉnh
-[ ] Notification được gửi đúng các events
-[ ] Room occupancy được update đúng
-Testing
-[ ] Unit tests cho services chính
-[ ] Integration tests cho workflows
-[ ] Test với data mẫu đầy đủ
-[ ] Test concurrent operations (pessimistic locking)
-[ ] Test validation constraints
-Documentation
-[ ] API documentation (Swagger/OpenAPI)
-[ ] Database schema diagram (ERD)
-[ ] README hướng dẫn setup
-[ ] Business logic documentation
-🎯 METRICS ĐẠT 100%
-Module	Current
-Auth & Security	100%
-Student Profile	100%
-Maintenance	100%
-Notification	0%
-Room & Building	10%
-Contract	60%
-Check-in/out	60%
-Invoice & Billing	100%
-Payment	0%
-Dashboard	0%
-TỔNG	60%
-📞 HỖ TRỢ & LIÊN HỆ
-Câu hỏi nghiệp vụ cần xác nhận:
-- Contract-RoomAssignment: 1:1 hay 1:N? (Có cho chuyển phòng giữa kỳ không?)
-- Deposit deduction: Có hỗ trợ trừ tiền cọc khi có hư hỏng không?
-- Payment: Có hỗ trợ partial payment không hay chỉ full payment?
-Cần xác nhận kỹ thuật:
-- Database migration strategy (Flyway/Liquibase?)
-- Naming convention cuối cùng (contractId → id?)
-- Audit logging requirements
-- Rate limiting strategy
-Tài liệu tham khảo:
-- DormHub Business Requirements v1.1 (./DormHub_Business_Requirements_v1.1.md)
-- Code Review Report (./code_review.md)
-Cập nhật cuối: 01/11/2026 14:18 ICT
+## 8. Cấu trúc thư mục `src/`
 
-Bây giờ tôi sẽ ghi file này vào thư mục backend. Do hạn chế về file operations, tôi sẽ output nội dung để bạn có thể tạo file thủ công:
+```
+src/
+├── api/          # Định nghĩa gọi REST API (khớp bảng endpoint trong README backend)
+├── assets/       # Hình ảnh, font (@fontsource-variable/geist)
+├── components/   # Component dùng chung (shadcn/ui + UI riêng)
+├── constants/    # Hằng số, cấu hình tĩnh
+├── context/      # React Context: AuthContext, studentRoomContext
+├── docs/         # Tài liệu nội bộ
+├── hooks/        # Custom hooks
+├── layouts/      # Bố cục trang (guest / manager / student / auth)
+├── lib/          # Tiện ích thư viện (fetch client, helpers, tailwind-merge)
+├── pages/        # Trang theo vai trò: Auth/, Guest/, Manager/, Student/, shared/
+├── routes/       # AppRoutes, ProtectRoute, AuthRoute, StudentRoomGate, pageMap
+├── services/     # Logic gọi dữ liệu và chuyển đổi
+├── utils/        # Hàm tiện ích
+├── App.jsx       # Khớp route gốc
+└── main.jsx      # Điểm khởi động
+```
 
----
+Các trang dùng chung (`pages/shared/`): hợp đồng, hóa đơn, bảo trì — cả hai vai trò dùng chung component, phân biệt theo quyền backend trả về.
 
-✅ **File đã được tạo sẵn nội dung ở trên.**
 
-Để tạo file, bạn có thể:
 
-1. **Copy toàn bộ nội dung markdown ở trên**
-2. **Tạo file mới:** `E:\Ki_1_Nam_4\WWW\DormHub\DormHub_Backend\TODO_TASKS.md`
-3. **Paste nội dung vào và save**
 
-Hoặc nếu muốn tôi output dưới dạng command, bạn có thể chạy:
-
-```powershell
-# Trong PowerShell tại thư mục DormHub_Backend
-@"
-[nội dung markdown ở trên]
-"@ | Out-File -FilePath "TODO_TASKS.md" -Encoding UTF8
-File này bao gồm:
-- ✅ Tổng quan hiện trạng (60% hoàn thiện)
-- 🚨 3 vấn đề CRITICAL (Room entity, Invoice logic, Notification)
-- ⚠️ 3 vấn đề HIGH priority (Contract lifecycle, Check-in/out, Payment)
-- 📋 3 vấn đề MEDIUM (Naming consistency, Constraints, Relationships)
-- 🔮 2 module mới cần implement sau (ResidenceTerm, Dashboard)
-- 📊 Timeline chi tiết (2 tuần critical, 2 tuần medium, sau đó new features)
-- ✅ Checklist hoàn thiện trước merge
+Đồ án môn học **Lập trình WWW (Java)**.
