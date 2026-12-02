@@ -119,10 +119,14 @@ export default function AuthScreen({ type }) {
           state: { success: "Email đã được xác thực. Bạn có thể đăng nhập." },
         });
       } else if (type === "forgot") {
-        await authService.forgotPassword({ email: values.email.trim() });
-        setSuccess(
-          "Nếu email hợp lệ, mã khôi phục đã được gửi. Hãy kiểm tra hộp thư.",
-        );
+        const cleanEmail = values.email.trim();
+        await authService.forgotPassword({ email: cleanEmail });
+        navigate(`/reset-password?email=${encodeURIComponent(cleanEmail)}`, {
+          state: {
+            success:
+              "Nếu email hợp lệ, mã khôi phục đã được gửi. Hãy kiểm tra hộp thư.",
+          },
+        });
       } else if (type === "reset") {
         await authService.resetPassword({
           email: values.email.trim(),
@@ -240,7 +244,7 @@ export default function AuthScreen({ type }) {
 
             return (
               <label className="block" key={key}>
-                <span className="block text-sm font-extrabold text-text mb-2">
+                <span className="block text-sm! font-extrabold text-text mb-2">
                   {label}
                 </span>
                 <div className="relative">
@@ -281,7 +285,7 @@ export default function AuthScreen({ type }) {
                           : "one-time-code"
                     }
                     placeholder={`Nhập ${label.toLowerCase()}...`}
-                    className={`w-full border-3 border-line-strong bg-surface rounded-sm h-12 px-4 text-sm font-bold text-text shadow-[2px_2px_0_#141413] focus:shadow-[4px_4px_0_#141413] outline-none! transition-all placeholder:font-medium placeholder:text-text-muted/60 ${
+                    className={`w-full border-3 border-line-strong bg-surface rounded-sm h-12 px-4 text-sm! font-bold! text-text shadow-[2px_2px_0_#141413] focus:shadow-[4px_4px_0_#141413] outline-none! transition-all placeholder:font-medium placeholder:text-text-muted/60 ${
                       isPassword ? "pr-12" : ""
                     }`}
                   />
@@ -310,7 +314,7 @@ export default function AuthScreen({ type }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full border-3 border-line-strong bg-primary rounded-sm h-12 px-7 py-3 inline-flex gap-2 items-center justify-center font-black text-sm whitespace-nowrap text-text  hover:border-line-strong shadow-[3px_3px_0_#141413] hover:shadow-[5px_5px_0_#141413] hover:-translate-0.5 active:translate-0.5 active:shadow-none transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none"
+            className="w-full border-3 border-line-strong bg-primary rounded-sm h-12 px-7 py-3 inline-flex gap-2 items-center justify-center font-black text-sm! whitespace-nowrap text-text  hover:border-line-strong shadow-[3px_3px_0_#141413] hover:shadow-[5px_5px_0_#141413] hover:-translate-0.5 active:translate-0.5 active:shadow-none transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none"
           >
             {busy ? (
               <RefreshCw size={18} strokeWidth={2.5} className="animate-spin" />
@@ -326,7 +330,7 @@ export default function AuthScreen({ type }) {
             type="button"
             disabled={resendBusy || busy}
             onClick={resendOtp}
-            className="w-full mt-3 border-3 border-line-strong bg-surface rounded-sm h-12 px-7 py-3 inline-flex gap-2 items-center justify-center font-black text-sm whitespace-nowrap text-text hover:bg-surface-2 hover:border-line-strong shadow-[3px_3px_0_#141413] hover:shadow-[5px_5px_0_#141413] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none"
+            className="w-full mt-3 border-3 border-line-strong bg-surface rounded-sm h-12 px-7 py-3 inline-flex gap-2 items-center justify-center font-black text-sm! whitespace-nowrap text-text hover:bg-surface-2 hover:border-line-strong shadow-[3px_3px_0_#141413] hover:shadow-[5px_5px_0_#141413] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none"
           >
             {resendBusy ? (
               <RefreshCw size={18} strokeWidth={2.5} className="animate-spin" />

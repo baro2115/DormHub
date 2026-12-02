@@ -39,9 +39,9 @@ const shellOverlay =
 const shellPanel =
   "relative box-border w-160 max-w-[96vw] my-auto bg-surface border-4 border-line-strong rounded-sm shadow-[8px_8px_0_#141413] overflow-hidden";
 const btnPrimary =
-  "inline-flex items-center justify-center gap-2 rounded-sm border-3 border-line-strong bg-primary px-4 py-2.5 text-sm font-black text-black shadow-[3px_3px_0_#141413] transition-all hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#141413] active:translate-y-0.5 active:shadow-none outline-none! disabled:opacity-60 disabled:pointer-events-none";
+  "inline-flex items-center justify-center gap-2 rounded-sm border-3 border-line-strong bg-primary px-4 py-2.5 text-sm! font-black! text-black shadow-[3px_3px_0_#141413] transition-all hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#141413] active:translate-y-0.5 active:shadow-none outline-none! disabled:opacity-60 disabled:pointer-events-none";
 const btnGhost =
-  "inline-flex items-center justify-center gap-2 rounded-sm border-3 border-line-strong bg-surface px-4 py-2.5 text-sm font-bold text-text shadow-[3px_3px_0_#141413] transition-all hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#141413] active:translate-y-0.5 active:shadow-none outline-none!";
+  "inline-flex items-center justify-center gap-2 rounded-sm border-3 border-line-strong bg-surface px-4 py-2.5 text-sm! font-bold! text-text shadow-[3px_3px_0_#141413] transition-all hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#141413] active:translate-y-0.5 active:shadow-none outline-none!";
 const fieldLabel =
   "block text-xs font-black uppercase tracking-wide text-text-muted";
 const control =

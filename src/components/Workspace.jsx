@@ -216,7 +216,7 @@ export default function Workspace({ group, title, children }) {
             <img src="/logo.png" alt="DormHub Logo" className="w-20 h-20" />
             DormHub
           </Link>
-          <nav className="flex gap-8 text-sm text-(--color-text-muted) font-bold">
+          <nav className="flex gap-8 text-sm! text-(--color-text-muted) font-bold">
             {nav.guest.map(([name, path]) => (
               <NavLink
                 key={path}
@@ -231,13 +231,13 @@ export default function Workspace({ group, title, children }) {
           <div className="flex gap-3">
             <>
               <Link
-                className="border-3 border-(--color-line) bg-surface rounded-sm h-10 px-5 py-2 inline-flex gap-2 items-center justify-center font-bold text-sm whitespace-nowrap text-(--color-text) hover:bg-surface hover:border-line-strong shadow-[3px_3px_0_#141413] hover:shadow-[5px_5px_0_#141413] hover:-translate-0.5 transition-all duration-200 active:translate-0.5 active:shadow-none"
+                className="border-3 border-(--color-line) bg-surface rounded-sm h-10 px-5 py-2 inline-flex gap-2 items-center justify-center font-bold text-sm! whitespace-nowrap text-(--color-text) hover:bg-surface hover:border-line-strong shadow-[3px_3px_0_#141413] hover:shadow-[5px_5px_0_#141413] hover:-translate-0.5 transition-all duration-200 active:translate-0.5 active:shadow-none"
                 to="/login"
               >
                 Đăng nhập
               </Link>
               <Link
-                className="border-3 border-line-strong bg-(--color-primary)  rounded-sm h-10 px-5 py-2 inline-flex gap-2 items-center justify-center font-bold text-sm whitespace-nowrap shadow-[3px_3px_0_#141413] hover:shadow-[5px_5px_0_#141413] hover:-translate-0.5  transition-all duration-200 active:translate-0.5 active:shadow-none"
+                className="border-3 border-line-strong bg-(--color-primary)  rounded-sm h-10 px-5 py-2 inline-flex gap-2 items-center justify-center font-bold text-sm! whitespace-nowrap shadow-[3px_3px_0_#141413] hover:shadow-[5px_5px_0_#141413] hover:-translate-0.5  transition-all duration-200 active:translate-0.5 active:shadow-none"
                 to="/verify-email"
               >
                 Kích hoạt tài khoản
